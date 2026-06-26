@@ -1,0 +1,911 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="description" content="TaskFlow Student — Gestión académica profesional">
+<title>TaskFlow Student</title>
+<link rel="stylesheet" href="css/styles.css">
+<!-- Chart.js -->
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+</head>
+<body>
+
+<!-- ============================================================
+     SIDEBAR
+============================================================ -->
+<button class="sidebar-toggle" id="sidebarToggle" aria-label="Menú">☰</button>
+<div class="sidebar-overlay" id="sidebarOverlay"></div>
+
+<div class="app">
+<aside class="sidebar" id="sidebar">
+
+  <!-- Brand -->
+  <div class="brand">
+    <div class="logo">📚</div>
+    <div class="brand-text"><h1>TaskFlow</h1><span>Student</span></div>
+  </div>
+
+  <!-- Navigation -->
+  <nav class="nav" id="mainNav">
+    <span class="nav-section-label">Principal</span>
+    <button data-section="dashboard" class="active">
+      <span class="nav-icon">⌂</span>Dashboard
+    </button>
+    <button data-section="tasks">
+      <span class="nav-icon">📋</span>Tareas
+    </button>
+    <button data-section="calendar">
+      <span class="nav-icon">📅</span>Calendario
+    </button>
+    <button data-section="kanban">
+      <span class="nav-icon">🗂️</span>Kanban
+    </button>
+
+    <span class="nav-section-label">Académico</span>
+    <button data-section="deliveries">
+      <span class="nav-icon">📦</span>Entregas Futuras
+    </button>
+    <button data-section="overdue">
+      <span class="nav-icon">⚠️</span>Tareas Vencidas
+      <span class="nav-badge" id="overdueBadge"></span>
+    </button>
+    <button data-section="stats">
+      <span class="nav-icon">📊</span>Estadísticas
+    </button>
+    <button data-section="subjects">
+      <span class="nav-icon">📚</span>Materias
+    </button>
+    <button data-section="priorities">
+      <span class="nav-icon">🎯</span>Prioridades
+    </button>
+
+    <span class="nav-section-label">Personal</span>
+    <button data-section="reminders">
+      <span class="nav-icon">⏰</span>Recordatorios
+    </button>
+    <button data-section="notifications">
+      <span class="nav-icon">🔔</span>Notificaciones
+      <span class="nav-badge" id="notifBadgeCount"></span>
+    </button>
+    <button data-section="notes">
+      <span class="nav-icon">📝</span>Notas
+    </button>
+    <button data-section="users">
+      <span class="nav-icon">👥</span>Usuarios
+    </button>
+    <button data-section="settings">
+      <span class="nav-icon">⚙️</span>Ajustes
+    </button>
+  </nav>
+
+  <!-- Bottom -->
+  <div class="sidebar-bottom">
+    <div class="side-card">
+      <h4>🔗 Compartir</h4>
+      <p>Comparte el enlace de esta aplicación.</p>
+      <button class="copy-btn" onclick="App.copyLink()">📋 Copiar enlace</button>
+    </div>
+    <div class="side-card">
+      <h4>🏆 Meta semanal</h4>
+      <p id="sideMessage">Cargando...</p>
+      <div class="progress-bar"><div class="progress-fill" id="sideProgress"></div></div>
+    </div>
+    <div class="sidebar-user" onclick="App.openProfileModal()">
+      <div class="avatar" id="sidebarAvatar">?</div>
+      <div class="sidebar-user-info">
+        <b id="currentUserName">Invitado</b>
+        <small id="currentUserRole">Sin sesión</small>
+      </div>
+    </div>
+  </div>
+</aside>
+
+<!-- ============================================================
+     MAIN CONTENT
+============================================================ -->
+<main class="main">
+
+  <!-- Top Bar -->
+  <section class="topbar">
+    <div class="greeting">
+      <h2 id="sectionTitle">Dashboard</h2>
+      <p id="sectionDesc">Organiza tus tareas y alcanza tus metas académicas.</p>
+    </div>
+    <div class="top-actions">
+      <div class="search-wrap">
+        <span class="search-icon">🔍</span>
+        <input class="search" id="searchInput" placeholder="Buscar tareas..." autocomplete="off">
+      </div>
+      <button class="round-btn" onclick="App.showSection('notifications')" title="Notificaciones">
+        🔔<span class="notif-dot" id="notifDot" style="display:none"></span>
+      </button>
+      <button class="round-btn" onclick="App.openProfileModal()" id="avatarBtn" title="Perfil">👤</button>
+    </div>
+  </section>
+
+  <!-- Stats Bar (always visible) -->
+  <section class="stats-bar">
+    <article class="stat-card">
+      <div class="stat-icon" style="color:var(--purple)">📋</div>
+      <div class="stat-info"><small>Total tareas</small><strong id="statTotal">0</strong><span class="stat-label label-blue">registradas</span></div>
+    </article>
+    <article class="stat-card">
+      <div class="stat-icon" style="color:var(--green)">✅</div>
+      <div class="stat-info"><small>Completadas</small><strong id="statComp">0</strong><span class="stat-label label-green">completadas</span></div>
+    </article>
+    <article class="stat-card">
+      <div class="stat-icon" style="color:var(--cyan)">⚡</div>
+      <div class="stat-info"><small>En proceso</small><strong id="statProc">0</strong><span class="stat-label label-blue">en curso</span></div>
+    </article>
+    <article class="stat-card">
+      <div class="stat-icon" style="color:var(--red)">⚠️</div>
+      <div class="stat-info"><small>Vencidas</small><strong id="statOverdue">0</strong><span class="stat-label label-red">requieren atención</span></div>
+    </article>
+  </section>
+
+  <!-- ============================================================
+       DASHBOARD
+  ============================================================ -->
+  <section id="dashboard" class="section active">
+    <!-- Welcome banner -->
+    <div class="welcome-banner">
+      <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px">
+        <div>
+          <h2 id="greetingText">¡Bienvenido!</h2>
+          <p id="greetingDesc">Organiza tus tareas y alcanza tus metas académicas.</p>
+        </div>
+        <div class="datetime-display" id="datetimeDisplay"></div>
+      </div>
+      <div style="display:flex;gap:12px;margin-top:16px;flex-wrap:wrap">
+        <button class="btn-primary" onclick="App.openTaskModal()">➕ Nueva Tarea</button>
+        <button class="btn-secondary" onclick="App.showSection('calendar')">📅 Ver Calendario</button>
+        <button class="btn-secondary" onclick="App.showSection('stats')">📊 Estadísticas</button>
+      </div>
+    </div>
+
+    <div class="dash-grid">
+      <!-- Recent tasks -->
+      <div class="panel">
+        <div class="panel-head">
+          <h3>📋 Tareas Recientes</h3>
+          <button class="btn-primary btn-sm" onclick="App.openTaskModal()">+ Nueva</button>
+        </div>
+        <div id="dashTaskList"><div class="empty"><div class="empty-icon">🎯</div>Aún no hay tareas.</div></div>
+      </div>
+
+      <!-- Right column -->
+      <div style="display:flex;flex-direction:column;gap:16px">
+        <!-- Weekly goal -->
+        <div class="panel">
+          <div class="panel-head"><h3>🏆 Meta Semanal</h3><span id="goalPct" class="badge badge-purple">0%</span></div>
+          <p id="weeklyGoalText" style="color:var(--muted);font-size:13px;margin-bottom:8px">0 / 5 completadas</p>
+          <div class="progress-bar"><div class="progress-fill" id="weeklyGoalFill"></div></div>
+        </div>
+
+        <!-- Quick stats donut -->
+        <div class="panel">
+          <div class="panel-head"><h3>📊 Distribución</h3></div>
+          <div class="donut-wrap">
+            <div>
+              <div class="donut-center"><strong id="donutTotal">0</strong><small>Total</small></div>
+            </div>
+            <div class="donut-legend">
+              <div class="donut-legend-item"><span class="donut-legend-dot" style="background:var(--red)"></span>Alta: <b id="altaCount">0</b></div>
+              <div class="donut-legend-item"><span class="donut-legend-dot" style="background:var(--orange)"></span>Media: <b id="mediaCount">0</b></div>
+              <div class="donut-legend-item"><span class="donut-legend-dot" style="background:var(--green)"></span>Baja: <b id="bajaCount">0</b></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="dash-lower">
+      <!-- Upcoming deliveries -->
+      <div class="panel">
+        <div class="panel-head"><h3>📦 Próximas Entregas</h3><button class="btn-ghost btn-sm" onclick="App.showSection('deliveries')">Ver todas</button></div>
+        <div id="dashDeliveries"></div>
+      </div>
+
+      <!-- Activity -->
+      <div class="panel">
+        <div class="panel-head"><h3>⚡ Última Actividad</h3></div>
+        <div id="activityLog"></div>
+      </div>
+
+      <!-- Mini chart -->
+      <div class="panel">
+        <div class="panel-head"><h3>📈 Actividad Semanal</h3><button class="btn-ghost btn-sm" onclick="App.showSection('stats')">Estadísticas</button></div>
+        <div class="chart-container"><canvas id="dashWeeklyChart"></canvas></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============================================================
+       TAREAS
+  ============================================================ -->
+  <section id="tasks" class="section">
+    <div class="panel">
+      <div class="panel-head">
+        <h3>📋 Registro de Tareas</h3>
+        <div style="display:flex;gap:8px;flex-wrap:wrap">
+          <button class="btn-primary" onclick="App.openTaskModal()">➕ Nueva Tarea</button>
+          <button class="btn-secondary" onclick="App.clearTasks()">🗑️ Limpiar</button>
+        </div>
+      </div>
+
+      <!-- Filters -->
+      <div class="filter-bar">
+        <select id="filterStatus" onchange="App.render()">
+          <option value="">Todos los estados</option>
+          <option>Pendiente</option>
+          <option>En proceso</option>
+          <option>Completada</option>
+          <option value="Vencida">Vencidas</option>
+        </select>
+        <select id="sortBy" onchange="App.render()">
+          <option value="created">Más recientes</option>
+          <option value="due">Fecha límite</option>
+          <option value="priority">Prioridad</option>
+          <option value="name">Nombre A-Z</option>
+        </select>
+      </div>
+
+      <div id="taskList"></div>
+    </div>
+  </section>
+
+  <!-- ============================================================
+       CALENDARIO
+  ============================================================ -->
+  <section id="calendar" class="section">
+    <div class="panel">
+      <div class="panel-head">
+        <h3>📅 Calendario de Entregas</h3>
+        <div style="display:flex;gap:8px">
+          <button class="btn-ghost btn-sm" onclick="Calendar.goToToday()">Hoy</button>
+          <button class="btn-primary btn-sm" onclick="App.openTaskModal()">+ Nueva</button>
+        </div>
+      </div>
+      <div id="calendarContainer"></div>
+    </div>
+  </section>
+
+  <!-- ============================================================
+       KANBAN
+  ============================================================ -->
+  <section id="kanban" class="section">
+    <div class="section-header">
+      <h2>🗂️ Tablero Kanban</h2>
+      <button class="btn-primary" onclick="App.openTaskModal()">➕ Nueva Tarea</button>
+    </div>
+    <div class="kanban-board">
+      <!-- Pendiente -->
+      <div class="kanban-col"
+           ondragover="Kanban.dragOver(event)"
+           ondragleave="Kanban.dragLeave(event)"
+           ondrop="Kanban.drop(event,'Pendiente')">
+        <div class="kanban-col-head">
+          <div class="kanban-col-title" style="color:var(--orange)">⏳ Pendiente</div>
+          <span class="kanban-count" id="kanbanCount_Pendiente">0</span>
+        </div>
+        <div id="kanban_Pendiente"></div>
+      </div>
+      <!-- En proceso -->
+      <div class="kanban-col"
+           ondragover="Kanban.dragOver(event)"
+           ondragleave="Kanban.dragLeave(event)"
+           ondrop="Kanban.drop(event,'En proceso')">
+        <div class="kanban-col-head">
+          <div class="kanban-col-title" style="color:var(--cyan)">⚡ En proceso</div>
+          <span class="kanban-count" id="kanbanCount_En_proceso">0</span>
+        </div>
+        <div id="kanban_En proceso"></div>
+      </div>
+      <!-- Completada -->
+      <div class="kanban-col"
+           ondragover="Kanban.dragOver(event)"
+           ondragleave="Kanban.dragLeave(event)"
+           ondrop="Kanban.drop(event,'Completada')">
+        <div class="kanban-col-head">
+          <div class="kanban-col-title" style="color:var(--green)">✅ Completada</div>
+          <span class="kanban-count" id="kanbanCount_Completada">0</span>
+        </div>
+        <div id="kanban_Completada"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============================================================
+       TAREAS VENCIDAS
+  ============================================================ -->
+  <section id="overdue" class="section">
+    <div class="panel">
+      <div class="panel-head">
+        <h3>⚠️ Tareas Vencidas</h3>
+        <span id="overdueCount" class="badge badge-red">0 tarea(s) vencida(s)</span>
+      </div>
+      <p style="color:var(--muted);font-size:13px;margin-bottom:16px">Tareas con fecha límite vencida que no han sido completadas.</p>
+      <div id="overdueList"></div>
+    </div>
+  </section>
+
+  <!-- ============================================================
+       ENTREGAS FUTURAS
+  ============================================================ -->
+  <section id="deliveries" class="section">
+    <div class="panel">
+      <div class="panel-head">
+        <h3>📦 Entregas Futuras</h3>
+        <button class="btn-primary btn-sm" onclick="App.openTaskModal()">+ Nueva</button>
+      </div>
+      <p style="color:var(--muted);font-size:13px;margin-bottom:16px">Tareas pendientes ordenadas por fecha de entrega.</p>
+      <div id="deliveriesList"></div>
+    </div>
+  </section>
+
+  <!-- ============================================================
+       ESTADÍSTICAS
+  ============================================================ -->
+  <section id="stats" class="section">
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:18px;margin-bottom:18px">
+      <div class="panel">
+        <div class="panel-head"><h3>📋 Resumen General</h3></div>
+        <div id="statsText"></div>
+      </div>
+      <div class="panel">
+        <div class="panel-head"><h3>🎯 Distribución por Prioridad</h3></div>
+        <div class="chart-wrap"><canvas id="chartPriority"></canvas></div>
+        <div style="display:flex;gap:16px;justify-content:center;margin-top:10px">
+          <span style="font-size:13px"><span style="color:var(--red)">●</span> Alta: <b id="altaCount2">0</b></span>
+          <span style="font-size:13px"><span style="color:var(--orange)">●</span> Media: <b id="mediaCount2">0</b></span>
+          <span style="font-size:13px"><span style="color:var(--green)">●</span> Baja: <b id="bajaCount2">0</b></span>
+          <span style="font-size:13px">Total: <b id="donutTotal2">0</b></span>
+        </div>
+      </div>
+    </div>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:18px;margin-bottom:18px">
+      <div class="panel">
+        <div class="panel-head"><h3>📊 Estado de Tareas</h3></div>
+        <div class="chart-wrap"><canvas id="chartStatus"></canvas></div>
+      </div>
+      <div class="panel">
+        <div class="panel-head"><h3>📚 Tareas por Materia</h3></div>
+        <div class="chart-wrap"><canvas id="chartSubject"></canvas></div>
+      </div>
+    </div>
+    <div class="panel">
+      <div class="panel-head"><h3>📈 Productividad Semanal</h3></div>
+      <div style="height:220px"><canvas id="chartWeekly"></canvas></div>
+    </div>
+  </section>
+
+  <!-- ============================================================
+       MATERIAS
+  ============================================================ -->
+  <section id="subjects" class="section">
+    <div class="panel" style="margin-bottom:18px">
+      <div class="panel-head"><h3>➕ Registrar Materia</h3></div>
+      <form id="subjectForm" onsubmit="event.preventDefault();App.saveSubject()">
+        <div class="form-row" style="margin-bottom:12px">
+          <div class="form-group">
+            <label>Nombre *</label>
+            <input id="sub_name" placeholder="Ej. Matemáticas" required>
+          </div>
+          <div class="form-group">
+            <label>Profesor</label>
+            <input id="sub_prof" placeholder="Ej. Dr. García">
+          </div>
+          <div class="form-group">
+            <label>Aula</label>
+            <input id="sub_room" placeholder="Ej. Aula 203">
+          </div>
+          <div class="form-group">
+            <label>Color</label>
+            <input type="color" id="sub_color" value="#8b35ff">
+          </div>
+        </div>
+        <div class="form-group" style="margin-bottom:12px">
+          <label>Notas</label>
+          <input id="sub_notes" placeholder="Notas adicionales...">
+        </div>
+        <button type="submit" class="btn-primary">📚 Guardar Materia</button>
+      </form>
+    </div>
+    <div class="panel">
+      <div class="panel-head"><h3>📚 Materias Registradas</h3></div>
+      <div class="cards-grid" id="subjectsList"></div>
+    </div>
+  </section>
+
+  <!-- ============================================================
+       PRIORIDADES
+  ============================================================ -->
+  <section id="priorities" class="section">
+    <div class="panel">
+      <div class="panel-head"><h3>🎯 Guía de Prioridades</h3></div>
+      <div id="prioritiesContent"></div>
+    </div>
+  </section>
+
+  <!-- ============================================================
+       RECORDATORIOS
+  ============================================================ -->
+  <section id="reminders" class="section">
+    <div class="panel">
+      <div class="panel-head">
+        <h3>⏰ Recordatorios</h3>
+        <button class="btn-secondary btn-sm" onclick="App.renderReminders()">🔄 Actualizar</button>
+      </div>
+      <p style="color:var(--muted);font-size:13px;margin-bottom:14px">Tareas próximas a vencer automáticamente detectadas.</p>
+      <div id="remindersList"></div>
+    </div>
+  </section>
+
+  <!-- ============================================================
+       NOTIFICACIONES
+  ============================================================ -->
+  <section id="notifications" class="section">
+    <div class="panel">
+      <div class="panel-head">
+        <h3>🔔 Centro de Notificaciones</h3>
+        <button class="btn-ghost btn-sm" onclick="Storage.saveNotifs([]);App.updateNotifBadge();App.renderNotifications()">Limpiar todo</button>
+      </div>
+      <div id="notificationsList"></div>
+    </div>
+  </section>
+
+  <!-- ============================================================
+       NOTAS
+  ============================================================ -->
+  <section id="notes" class="section">
+    <div class="panel">
+      <div class="panel-head">
+        <h3>📝 Notas Personales</h3>
+        <button class="btn-primary" onclick="App.saveNotes()">💾 Guardar</button>
+      </div>
+      <textarea class="notes-area" id="notesBox" placeholder="Escribe tus notas, apuntes, ideas o recordatorios aquí...&#10;&#10;Tip: Puedes usar este espacio para anotar fórmulas, resúmenes de clase o ideas para tus proyectos."></textarea>
+    </div>
+  </section>
+
+  <!-- ============================================================
+       USUARIOS
+  ============================================================ -->
+  <section id="users" class="section">
+    <div class="panel" style="margin-bottom:18px">
+      <div class="panel-head"><h3>👤 Mi Cuenta</h3></div>
+      <div id="accountInfo">
+        <div class="empty"><div class="empty-icon">🔒</div>Inicia sesión para ver tu cuenta.<br><button class="btn-primary" style="margin-top:12px" onclick="App.showAuthModal('login')">Iniciar sesión</button></div>
+      </div>
+    </div>
+    <div class="panel">
+      <div class="panel-head">
+        <h3>👥 Usuarios Registrados</h3>
+        <button class="btn-secondary btn-sm" onclick="App.showAuthModal('register')">+ Nuevo usuario</button>
+      </div>
+      <div id="usersList"></div>
+    </div>
+  </section>
+
+  <!-- ============================================================
+       AJUSTES
+  ============================================================ -->
+  <section id="settings" class="section">
+    <div class="panel" style="margin-bottom:18px">
+      <div class="panel-head"><h3>⚙️ Configuración General</h3></div>
+      <div class="settings-section">
+        <h4>📊 Metas</h4>
+        <div class="settings-row">
+          <div class="settings-label"><strong>Meta semanal de tareas</strong><span>Número de tareas a completar por semana</span></div>
+          <input type="number" id="set_goal" min="1" max="50" value="5" style="width:80px;text-align:center">
+        </div>
+        <div class="settings-row">
+          <div class="settings-label"><strong>Días de anticipación para recordatorios</strong><span>Días antes de la fecha límite para notificar</span></div>
+          <input type="number" id="set_remind" min="1" max="14" value="2" style="width:80px;text-align:center">
+        </div>
+        <div class="settings-row">
+          <div class="settings-label"><strong>Notificaciones automáticas</strong><span>Alertas de vencimiento y entregas</span></div>
+          <label class="toggle"><input type="checkbox" id="set_notif" checked><span class="toggle-slider"></span></label>
+        </div>
+      </div>
+      <button class="btn-primary" onclick="App.saveSettings()">💾 Guardar configuración</button>
+    </div>
+
+    <div class="panel" style="margin-bottom:18px">
+      <div class="panel-head"><h3>📤 Exportar datos</h3></div>
+      <div style="display:flex;gap:10px;flex-wrap:wrap">
+        <button class="btn-secondary" onclick="App.exportJSON()">📦 Exportar JSON</button>
+        <button class="btn-secondary" onclick="App.exportCSV()">📊 Exportar CSV</button>
+        <button class="btn-secondary" onclick="App.exportPDF()">📄 Exportar PDF</button>
+      </div>
+    </div>
+
+    <div class="panel" style="margin-bottom:18px">
+      <div class="panel-head"><h3>📥 Importar datos</h3></div>
+      <p style="color:var(--muted);font-size:13px;margin-bottom:12px">Importa un archivo JSON previamente exportado desde TaskFlow Student.</p>
+      <input type="file" id="importFile" accept=".json" onchange="if(this.files[0])App.importJSON(this.files[0])" style="color:var(--muted)">
+    </div>
+
+    <div class="panel">
+      <div class="panel-head"><h3>⚠️ Zona de peligro</h3></div>
+      <p style="color:var(--muted);font-size:13px;margin-bottom:12px">Estas acciones son irreversibles.</p>
+      <div style="display:flex;gap:10px">
+        <button class="btn-danger" onclick="App.resetApp()">🔄 Reiniciar aplicación</button>
+        <button class="btn-danger" onclick="App.doLogout()">🚪 Cerrar sesión</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- Footer -->
+  <div class="footer-neon">
+    <span>🚀 <b>TaskFlow Student</b> — La organización hoy es el éxito mañana.</span>
+    <span>🎯 Meta semanal: <b id="goalPctFooter">0%</b></span>
+    <span>📋 Total tareas: <b id="footerTotal">0</b></span>
+  </div>
+</main>
+</div>
+
+<!-- ============================================================
+     TASK MODAL (container)
+============================================================ -->
+<div id="taskModal" style="display:none"></div>
+
+<!-- ============================================================
+     AUTH MODAL
+============================================================ -->
+<div class="modal-overlay" id="authModal" style="display:none">
+  <div class="modal">
+    <!-- Logo -->
+    <div class="auth-logo">
+      <div class="auth-logo-icon">📚</div>
+      <h2>TaskFlow Student</h2>
+      <p>Gestión académica profesional</p>
+    </div>
+
+    <!-- Tabs -->
+    <div class="modal-tabs">
+      <button class="modal-tab active" data-tab="login"    onclick="App.switchAuthTab('login')">Iniciar sesión</button>
+      <button class="modal-tab"        data-tab="register" onclick="App.switchAuthTab('register')">Registrarse</button>
+    </div>
+
+    <!-- Login Form -->
+    <div class="auth-form active tab-content active" id="form_login">
+      <div class="form-grid">
+        <div class="form-group">
+          <label>Correo o nombre de usuario</label>
+          <input id="login_user" placeholder="tu@email.com" autocomplete="username">
+        </div>
+        <div class="form-group">
+          <label>Contraseña</label>
+          <input id="login_pass" type="password" placeholder="••••••••" autocomplete="current-password">
+        </div>
+      </div>
+      <div style="display:flex;gap:10px;margin-top:18px">
+        <button class="btn-primary" style="flex:1" onclick="App.doLogin()">🔑 Iniciar sesión</button>
+        <button class="btn-secondary" onclick="App.hideAuthModal()">Cancelar</button>
+      </div>
+      <p style="font-size:12px;color:var(--muted);margin-top:12px;text-align:center">¿Sin cuenta? <a href="#" style="color:var(--cyan)" onclick="App.switchAuthTab('register');return false">Regístrate</a></p>
+    </div>
+
+    <!-- Register Form -->
+    <div class="auth-form tab-content" id="form_register" style="display:none">
+      <div class="form-grid">
+        <div class="form-group">
+          <label>Nombre completo *</label>
+          <input id="reg_name" placeholder="Ej. Juan García">
+        </div>
+        <div class="form-group">
+          <label>Correo electrónico *</label>
+          <input id="reg_email" type="email" placeholder="tu@email.com" autocomplete="email">
+        </div>
+        <div class="form-group">
+          <label>Nombre de usuario *</label>
+          <input id="reg_user" placeholder="juangarcia" autocomplete="username">
+        </div>
+        <div class="form-group">
+          <label>Rol</label>
+          <select id="reg_role">
+            <option>Estudiante</option>
+            <option>Administrador</option>
+            <option>Invitado</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label>Contraseña * <span class="form-hint">(mín. 6 caracteres)</span></label>
+          <input id="reg_pass" type="password" placeholder="••••••••" autocomplete="new-password">
+        </div>
+        <div class="form-group">
+          <label>Confirmar contraseña *</label>
+          <input id="reg_confirm" type="password" placeholder="••••••••" autocomplete="new-password">
+        </div>
+      </div>
+      <div style="display:flex;gap:10px;margin-top:18px">
+        <button class="btn-primary" style="flex:1" onclick="App.doRegister()">🎓 Crear cuenta</button>
+        <button class="btn-secondary" onclick="App.hideAuthModal()">Cancelar</button>
+      </div>
+      <p style="font-size:12px;color:var(--muted);margin-top:12px;text-align:center">¿Ya tienes cuenta? <a href="#" style="color:var(--cyan)" onclick="App.switchAuthTab('login');return false">Inicia sesión</a></p>
+    </div>
+  </div>
+</div>
+
+<!-- ============================================================
+     PROFILE MODAL
+============================================================ -->
+<div class="modal-overlay" id="profileModal" style="display:none" onclick="if(event.target===this)App.closeProfileModal()">
+  <div class="modal modal-wide">
+    <div class="modal-header">
+      <h3>👤 Mi Perfil</h3>
+      <button class="modal-close" onclick="App.closeProfileModal()">×</button>
+    </div>
+
+    <!-- Avatar -->
+    <div class="profile-header">
+      <div class="profile-avatar-wrap">
+        <div class="profile-avatar" id="profileAvatarPreview" onclick="App.pickProfileAvatar()">👤</div>
+        <div class="profile-avatar-edit" onclick="App.pickProfileAvatar()" title="Cambiar foto">✏️</div>
+      </div>
+      <div>
+        <b style="font-size:18px" id="profileDisplayName">Mi perfil</b><br>
+        <span style="color:var(--muted);font-size:13px">Haz clic en la foto para cambiarla</span>
+      </div>
+    </div>
+
+    <!-- Tab bar -->
+    <div class="tab-bar">
+      <button class="tab-btn active" onclick="switchProfileTab('info',this)">ℹ️ Información</button>
+      <button class="tab-btn"        onclick="switchProfileTab('password',this)">🔐 Contraseña</button>
+      <button class="tab-btn"        onclick="switchProfileTab('account',this)">⚙️ Cuenta</button>
+    </div>
+
+    <!-- Info tab -->
+    <div id="ptab_info" class="tab-content active">
+      <div class="form-row">
+        <div class="form-group">
+          <label>Nombre completo</label>
+          <input id="prof_name" placeholder="Tu nombre">
+        </div>
+        <div class="form-group">
+          <label>Correo electrónico</label>
+          <input id="prof_email" type="email" placeholder="tu@email.com">
+        </div>
+        <div class="form-group">
+          <label>Nombre de usuario</label>
+          <input id="prof_user" placeholder="usuario">
+        </div>
+      </div>
+      <div style="display:flex;gap:10px;margin-top:16px">
+        <button class="btn-primary" onclick="App.saveProfile()">💾 Guardar cambios</button>
+        <button class="btn-secondary" onclick="App.closeProfileModal()">Cancelar</button>
+      </div>
+    </div>
+
+    <!-- Password tab -->
+    <div id="ptab_password" class="tab-content" style="display:none">
+      <div class="form-grid">
+        <div class="form-group">
+          <label>Contraseña actual</label>
+          <input id="pass_current" type="password" placeholder="••••••••">
+        </div>
+        <div class="form-group">
+          <label>Nueva contraseña</label>
+          <input id="pass_new" type="password" placeholder="••••••••">
+        </div>
+        <div class="form-group">
+          <label>Confirmar nueva contraseña</label>
+          <input id="pass_confirm" type="password" placeholder="••••••••">
+        </div>
+      </div>
+      <button class="btn-primary" style="margin-top:16px" onclick="App.changePassword()">🔐 Cambiar contraseña</button>
+    </div>
+
+    <!-- Account tab -->
+    <div id="ptab_account" class="tab-content" style="display:none">
+      <div style="display:flex;flex-direction:column;gap:12px">
+        <div class="settings-row">
+          <div class="settings-label"><strong>Cerrar sesión</strong><span>Salir de tu cuenta actual</span></div>
+          <button class="btn-danger btn-sm" onclick="App.doLogout()">🚪 Cerrar sesión</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Toast -->
+<div class="toast" id="toast"></div>
+
+<!-- ============================================================
+     SCRIPTS
+============================================================ -->
+<script src="js/storage.js"></script>
+<script src="js/users.js"></script>
+<script src="js/kanban.js"></script>
+<script src="js/calendar.js"></script>
+<script src="js/dashboard.js"></script>
+<script src="js/app.js"></script>
+
+<script>
+/* ============================================================
+   Bootstrap — runs after all modules load
+============================================================ */
+(function init() {
+  // Restore settings UI
+  const settings = Storage.getSettings();
+  const setEl = (id, v) => { const el = document.getElementById(id); if(el && v !== undefined) el.value = v; };
+  setEl('set_goal',   settings.weeklyGoal);
+  setEl('set_remind', settings.reminderDays);
+  const notifToggle = document.getElementById('set_notif');
+  if (notifToggle) notifToggle.checked = settings.notifications !== false;
+
+  // Restore notes
+  const notesBox = document.getElementById('notesBox');
+  if (notesBox) notesBox.value = Storage.getNotes();
+
+  // Nav buttons
+  document.querySelectorAll('.nav button[data-section]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      App.showSection(btn.dataset.section);
+      // Close mobile sidebar
+      if (window.innerWidth <= 1100) {
+        document.getElementById('sidebar').classList.remove('open');
+        document.getElementById('sidebarOverlay').classList.remove('show');
+      }
+    });
+  });
+
+  // Mobile sidebar toggle
+  const toggleBtn = document.getElementById('sidebarToggle');
+  const overlay   = document.getElementById('sidebarOverlay');
+  const sidebar   = document.getElementById('sidebar');
+  toggleBtn?.addEventListener('click', () => {
+    sidebar.classList.toggle('open');
+    overlay.classList.toggle('show');
+  });
+  overlay?.addEventListener('click', () => {
+    sidebar.classList.remove('open');
+    overlay.classList.remove('show');
+  });
+
+  // Search
+  document.getElementById('searchInput')?.addEventListener('input', App.render);
+
+  // Auth tab switcher (profile modal)
+  window.switchProfileTab = function(tab, btn) {
+    document.querySelectorAll('[id^="ptab_"]').forEach(el => el.style.display = 'none');
+    document.getElementById('ptab_' + tab).style.display = 'block';
+    document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+  };
+
+  // Auth modal tab switch helper
+  const origSwitch = App.switchAuthTab;
+  window.App.switchAuthTab = function(tab) {
+    document.querySelectorAll('.modal-tab').forEach(b => b.classList.toggle('active', b.dataset.tab === tab));
+    document.querySelectorAll('.auth-form').forEach(f => {
+      f.style.display = f.id === `form_${tab}` ? 'block' : 'none';
+    });
+  };
+
+  // Enter key shortcuts
+  document.getElementById('login_pass')?.addEventListener('keydown', e => { if (e.key === 'Enter') App.doLogin(); });
+  document.getElementById('login_user')?.addEventListener('keydown', e => { if (e.key === 'Enter') App.doLogin(); });
+
+  // Check session
+  const loggedIn = Users.init();
+  App.updateSidebarUser();
+
+  if (!loggedIn) {
+    // Show auth modal if no session
+    setTimeout(() => App.showAuthModal('login'), 400);
+  } else {
+    App.checkOverdueNotifs();
+  }
+
+  // Update account info panel in users section
+  function refreshAccountInfo() {
+    const u = Users.getCurrent();
+    const el = document.getElementById('accountInfo');
+    if (!el) return;
+    if (u) {
+      el.innerHTML = `
+        <div style="display:flex;gap:16px;align-items:center">
+          ${Users.avatarHTML(u, 60)}
+          <div>
+            <div style="font-size:18px;font-weight:700">${escHtml(u.fullName)}</div>
+            <div style="color:var(--muted);font-size:13px">${escHtml(u.email)}</div>
+            <span class="badge badge-purple" style="margin-top:6px;display:inline-block">${u.role}</span>
+          </div>
+          <div style="margin-left:auto;display:flex;gap:8px">
+            <button class="btn-secondary btn-sm" onclick="App.openProfileModal()">✏️ Editar perfil</button>
+            <button class="btn-danger btn-sm" onclick="App.doLogout()">🚪 Cerrar sesión</button>
+          </div>
+        </div>`;
+    } else {
+      el.innerHTML = `<div class="empty"><div class="empty-icon">🔒</div>Inicia sesión para ver tu cuenta.<br><button class="btn-primary" style="margin-top:12px" onclick="App.showAuthModal('login')">Iniciar sesión</button></div>`;
+    }
+  }
+
+  // Patch showSection to refresh account info
+  const _origShow = App.showSection;
+  App.showSection = function(id) {
+    _origShow(id);
+    if (id === 'users') refreshAccountInfo();
+  };
+
+  // Profile modal: populate inputs when opened
+  const _origOpenProfile = App.openProfileModal;
+  App.openProfileModal = function() {
+    const u = Users.getCurrent();
+    if (!u) { App.showAuthModal('login'); return; }
+    document.getElementById('profileModal').style.display = 'flex';
+    const n = document.getElementById('prof_name');
+    const e = document.getElementById('prof_email');
+    const us = document.getElementById('prof_user');
+    if (n) n.value = u.fullName;
+    if (e) e.value = u.email;
+    if (us) us.value = u.username;
+    const av = document.getElementById('profileAvatarPreview');
+    const pn = document.getElementById('profileDisplayName');
+    if (pn) pn.textContent = u.fullName;
+    if (av) {
+      av.innerHTML = u.avatar
+        ? `<img src="${u.avatar}" style="width:100%;height:100%;object-fit:cover;border-radius:50%">`
+        : Users.getInitials(u.fullName);
+    }
+    // Reset to info tab
+    switchProfileTab('info', document.querySelector('.tab-btn'));
+  };
+
+  // Dashboard mini weekly chart
+  function renderDashMiniChart() {
+    const tasks = Storage.getTasks();
+    const days7 = [];
+    const compByDay = [];
+    for (let i = 6; i >= 0; i--) {
+      const d = new Date(); d.setDate(d.getDate()-i);
+      const ds = d.toISOString().slice(0,10);
+      days7.push(['D','L','M','X','J','V','S'][d.getDay()]);
+      compByDay.push(tasks.filter(t => t.due === ds && t.status === 'Completada').length);
+    }
+    if (typeof Chart !== 'undefined') {
+      const c = Chart.getChart('dashWeeklyChart');
+      if (c) c.destroy();
+      const el = document.getElementById('dashWeeklyChart');
+      if (el) new Chart(el, {
+        type: 'line',
+        data: { labels: days7, datasets:[{ data: compByDay, borderColor:'#8b35ff', backgroundColor:'rgba(139,53,255,.15)', fill:true, tension:0.4, pointBackgroundColor:'#8b35ff', pointRadius:4 }] },
+        options: { plugins:{ legend:{display:false} }, scales:{ x:{ ticks:{color:'#aab4d1',font:{size:11}}, grid:{color:'rgba(255,255,255,.05)'} }, y:{ ticks:{color:'#aab4d1',stepSize:1,font:{size:11}}, grid:{color:'rgba(255,255,255,.05)'} } } }
+      });
+    }
+  }
+
+  // Patch render to update mini chart and footer
+  const _origRender = App.render;
+  App.render = function() {
+    _origRender();
+    renderDashMiniChart();
+    // Footer stats
+    const tasks = Storage.getTasks();
+    const total = tasks.length;
+    const comp  = tasks.filter(t => t.status === 'Completada').length;
+    const pct   = total ? Math.round((comp/total)*100) : 0;
+    const gf = document.getElementById('goalPctFooter');
+    const ft = document.getElementById('footerTotal');
+    if (gf) gf.textContent = pct + '%';
+    if (ft) ft.textContent = total;
+    // Notif badge
+    App.updateNotifBadge();
+    // Progress in side card
+    const sp = document.getElementById('sideProgress');
+    if (sp) sp.style.width = pct + '%';
+  };
+
+  // Init
+  App.render();
+  Dashboard.startClock();
+  App.showSection('dashboard');
+  App.updateNotifBadge();
+
+})();
+</script>
+</body>
+</html>
