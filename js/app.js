@@ -10,30 +10,10 @@ const App={
     this._toastTimer=setTimeout(()=>t.style.display='none',2800);
   },
   copyLink(){navigator.clipboard?.writeText(location.href).then(()=>this.toast('Enlace copiado','success')).catch(()=>prompt('Copia este enlace:',location.href))},
-  async installPWA(){
-    if(window.deferredInstallPrompt){
-      window.deferredInstallPrompt.prompt();
-      const choice=await window.deferredInstallPrompt.userChoice;
-      window.deferredInstallPrompt=null;
-      this.toast(choice.outcome==='accepted'?'Aplicación instalada':'Instalación cancelada');
-    }else{
-      this.toast('En Edge/Chrome abre el menú del navegador y elige “Instalar aplicación”.');
-    }
-  },
-  applyTheme(){
-    const settings=Storage.getSettings();
-    document.body.classList.toggle('light',settings.theme==='light');
-  },
-  toggleTheme(){
-    const settings=Storage.getSettings();
-    settings.theme=settings.theme==='light'?'dark':'light';
-    Storage.saveSettings(settings);
-    this.applyTheme();
-    this.toast(settings.theme==='light'?'Modo claro activado':'Modo oscuro activado','success');
-  },
   today(){return new Date().toISOString().slice(0,10)},
   isOverdue(t){return t.due&&t.due<this.today()&&t.status!=='Completada'},
   fmt(d){if(!d)return'';const[y,m,da]=d.split('-');return`${da}/${m}/${y}`},
+  fmtDateTime(t){const date=this.fmt(t?.due);const time=t?.time?` · ${t.time} hrs`:'';return date+time},
   dotColor(p){return p==='Alta'?'var(--red)':p==='Media'?'var(--orange)':'var(--green)'},
   pClass(p){return p==='Alta'?'pAlta':p==='Media'?'pMedia':'pBaja'},
   sClass(s){return s==='En proceso'?'sProceso':s==='Completada'?'sCompletada':s==='Vencida'?'sVencida':'sPendiente'},
@@ -60,7 +40,7 @@ const App={
     const q=document.getElementById('searchInput')?.value?.toLowerCase().trim()||'';
     const status=document.getElementById('filterStatus')?.value||'';
     const sort=document.getElementById('sortBy')?.value||'created';
-    if(q)tasks=tasks.filter(t=>(t.name+t.description+t.subject+t.responsible).toLowerCase().includes(q));
+    if(q)tasks=tasks.filter(t=>[t.name,t.description,t.subject,t.responsible].join(' ').toLowerCase().includes(q));
     if(status)tasks=tasks.filter(t=>status==='Vencida'?this.isOverdue(t):t.status===status);
     const pri={Alta:1,Media:2,Baja:3};
     tasks.sort((a,b)=>sort==='due'?(a.due||'').localeCompare(b.due||''):sort==='priority'?(pri[a.priority]||9)-(pri[b.priority]||9):sort==='name'?a.name.localeCompare(b.name):(b.createdAt||'').localeCompare(a.createdAt||''));
@@ -71,7 +51,7 @@ const App={
     const status=this.isOverdue(t)?'Vencida':t.status;
     if(panel)return`<div class="kanban-card" draggable="true" ondragstart="PanelEstado.dragStart(event,'${t.id}')" ondragend="PanelEstado.dragEnd(event)" style="border-left-color:${this.dotColor(t.priority)}">
       <h4 style="margin:0 0 6px;font-size:14px">${escHtml(t.name)}</h4>
-      <div class="meta">${escHtml(t.subject||'Sin materia')} · ${this.fmt(t.due)||'Sin fecha'}</div>
+      <div class="meta">${escHtml(t.subject||'Sin materia')} · ${this.fmtDateTime(t)||'Sin fecha'}</div>
       <div style="margin-top:8px;display:flex;gap:6px;flex-wrap:wrap">
         <span class="pill ${this.pClass(t.priority)}">${t.priority}</span>
         <span class="pill ${this.sClass(status)}">${status}</span>
@@ -86,7 +66,7 @@ const App={
       <span class="dot" style="background:${this.dotColor(t.priority)}"></span>
       <b>${escHtml(t.name)}</b>
       <span class="pill ${this.pClass(t.priority)}">${t.priority}</span>
-      <span>${this.fmt(t.due)||'—'}</span>
+      <span>${this.fmtDateTime(t)||'—'}</span>
       <span class="pill ${this.sClass(status)}">${status}</span>
       <div class="actions">
         <button class="edit" onclick="App.openTaskModal('${t.id}')">Editar</button>
@@ -109,7 +89,7 @@ const App={
         <div class="form-group"><label>Prioridad</label><select id="tm_priority"><option ${t?.priority==='Alta'?'selected':''}>Alta</option><option ${!t||t.priority==='Media'?'selected':''}>Media</option><option ${t?.priority==='Baja'?'selected':''}>Baja</option></select></div>
         <div class="form-group"><label>Estado</label><select id="tm_status"><option ${!t||t.status==='Pendiente'?'selected':''}>Pendiente</option><option ${t?.status==='En proceso'?'selected':''}>En proceso</option><option ${t?.status==='Completada'?'selected':''}>Completada</option></select></div>
         <div class="form-group"><label>Fecha límite *</label><input type="date" id="tm_due" required value="${t?.due||date||''}"></div>
-        <div class="form-group"><label>Hora</label><input type="time" id="tm_time" value="${t?.time||''}"></div>
+        <div class="form-group"><label>Hora de entrega</label><input type="time" id="tm_time" value="${t?.time||'23:59'}"></div>
         <div class="form-group"><label>Responsable</label><input id="tm_responsible" value="${escHtml(t?.responsible||'')}"></div>
         <div class="form-group"><label>Color</label><input type="color" id="tm_color" value="${t?.color||'#8b35ff'}"></div>
       </div>
@@ -126,15 +106,36 @@ const App={
   closeTaskModal(){const m=document.getElementById('taskModal');m.style.display='none';m.innerHTML=''},
 
   saveTask(id=null){
-    const tasks=Storage.getTasks(),idx=id?tasks.findIndex(t=>t.id===id):-1;
-    const taskNameValue=document.getElementById('tm_name').value.trim();
-    if(taskNameValue.length<3||taskNameValue.length>80){this.toast('El nombre debe tener entre 3 y 80 caracteres.','error');return;}
-    if(!document.getElementById('tm_due').value){this.toast('Selecciona una fecha límite.','error');return;}
-    const data={id:id||uid(),name:taskNameValue,description:document.getElementById('tm_description').value.trim(),subject:document.getElementById('tm_subject').value,priority:document.getElementById('tm_priority').value,due:document.getElementById('tm_due').value,time:document.getElementById('tm_time').value,status:document.getElementById('tm_status').value,responsible:document.getElementById('tm_responsible').value.trim(),comments:document.getElementById('tm_comments').value.trim(),color:document.getElementById('tm_color').value,createdAt:idx>=0?tasks[idx].createdAt:new Date().toISOString()};
+    const tasks=Storage.getTasks();
+    const idx=id?tasks.findIndex(t=>t.id===id):-1;
+    const name=document.getElementById('tm_name')?.value.trim()||'';
+    const due=document.getElementById('tm_due')?.value||'';
+    const time=document.getElementById('tm_time')?.value||'23:59';
+    if(name.length<3){this.toast('Escribe un nombre de tarea válido.','error');return;}
+    if(!due){this.toast('Selecciona una fecha límite.','error');return;}
+    const old=idx>=0?tasks[idx]:{};
+    const data={
+      id:id||uid(),
+      name,
+      description:document.getElementById('tm_description')?.value.trim()||'',
+      subject:document.getElementById('tm_subject')?.value||'',
+      priority:document.getElementById('tm_priority')?.value||'Media',
+      due,
+      time,
+      status:document.getElementById('tm_status')?.value||'Pendiente',
+      responsible:document.getElementById('tm_responsible')?.value.trim()||'',
+      comments:document.getElementById('tm_comments')?.value.trim()||'',
+      color:document.getElementById('tm_color')?.value||'#8b35ff',
+      createdAt:old.createdAt||new Date().toISOString(),
+      updatedAt:new Date().toISOString()
+    };
     if(idx>=0)tasks[idx]=data;else tasks.push(data);
-    Storage.saveTasks(tasks);
+    const ok=Storage.saveTasks(tasks);
+    if(!ok){this.toast('No se pudo guardar la tarea.','error');return;}
     Storage.addActivity(`${idx>=0?'Editó':'Creó'} la tarea "${data.name}"`);
-    this.closeTaskModal();this.render();this.toast('Tarea guardada','success');
+    this.closeTaskModal();
+    this.render();
+    this.toast(idx>=0?'Tarea actualizada correctamente':'Tarea registrada correctamente','success');
   },
 
   completeTask(id){
@@ -174,7 +175,7 @@ const App={
       <span class="dot" style="background:${this.dotColor(t.priority)}"></span>
       <b>${escHtml(t.name)}</b>
       <span class="pill ${this.pClass(t.priority)}">${t.priority}</span>
-      <span>${this.fmt(t.due)||'—'}</span>
+      <span>${this.fmtDateTime(t)||'—'}</span>
       <span style="color:var(--muted);font-size:12px">Eliminado: ${new Date(t.deletedAt).toLocaleDateString('es-MX')}</span>
       <div class="actions">
         <button class="done" onclick="App.restoreTask(${i})">♻️ Recuperar</button>
@@ -251,7 +252,7 @@ const App={
 
     // Dashboard
     const dtl=document.getElementById('dashTaskList');
-    const recent=tasks.sort((a,b)=>(b.createdAt||'').localeCompare(a.createdAt||'')).slice(0,5);
+    const recent=[...tasks].sort((a,b)=>(b.createdAt||'').localeCompare(a.createdAt||'')).slice(0,5);
     if(dtl)dtl.innerHTML=recent.length?recent.map(t=>this.taskCard(t)).join(''):`<div class="empty"><div class="empty-icon">🎯</div>Aún no hay tareas. ¡Crea la primera!</div>`;
 
     // Donut
@@ -301,7 +302,7 @@ const App={
     ['Pendiente','En proceso','Completada'].forEach(status=>{
       const col=document.getElementById(`panel_${status.replace(' ','_')}`);
       const cnt=document.getElementById(`panelCount_${status.replace(' ','_')}`);
-      const colTasks=tasks.filter(t=>this.isOverdue(t)?status==='Vencida':t.status===status);
+      const colTasks=tasks.filter(t=>t.status===status);
       if(col)col.innerHTML=colTasks.map(t=>this.taskCard(t,true)).join('')||`<div style="text-align:center;padding:24px;color:var(--muted);font-size:13px">Arrastra tareas aquí</div>`;
       if(cnt)cnt.textContent=colTasks.length;
     });
@@ -433,14 +434,34 @@ const App={
   saveNotes(){Storage.saveNotes(document.getElementById('notesBox').value);this.toast('Notas guardadas','success')},
 
   saveSettings(){
-    const theme=document.getElementById('set_theme')?.value||'dark';
-    Storage.saveSettings({weeklyGoal:+document.getElementById('set_goal').value||5,reminderDays:+document.getElementById('set_remind').value||2,notifications:document.getElementById('set_notif').checked,theme});
+    const current=Storage.getSettings();
+    const theme=(document.getElementById('set_theme')?.value||'dark')==='light'?'light':'dark';
+    const data={
+      ...current,
+      weeklyGoal:+document.getElementById('set_goal')?.value||5,
+      reminderDays:+document.getElementById('set_remind')?.value||2,
+      notifications:document.getElementById('set_notif')?.checked!==false,
+      theme
+    };
+    Storage.saveSettings(data);
     this.applyTheme(theme);
-    this.render();this.toast('Configuración guardada','success');
+    this.render();
+    this.toast(`Tema ${theme==='dark'?'oscuro':'claro'} y configuración guardados`,'success');
   },
 
-  applyTheme(theme){
-    document.body.classList.toggle('theme-light',theme==='light');
+  applyTheme(theme='dark'){
+    const mode=theme==='light'?'light':'dark';
+    document.body.classList.remove('theme-light','theme-dark');
+    document.body.classList.add(mode==='light'?'theme-light':'theme-dark');
+    document.documentElement.setAttribute('data-theme',mode);
+    const meta=document.querySelector('meta[name="theme-color"]');
+    if(meta)meta.setAttribute('content',mode==='dark'?'#050b1e':'#f0f4ff');
+    const sel=document.getElementById('set_theme');
+    if(sel)sel.value=mode;
+  },
+
+  previewTheme(theme='dark'){
+    this.applyTheme(theme);
   },
 
   renderUsers(){
@@ -470,13 +491,21 @@ const App={
   doRegister(){
     try{
       const pass=document.getElementById('reg_pass').value;
-      if(!document.getElementById('reg_name').value.trim())throw new Error('El nombre es requerido.');
-      if(!document.getElementById('reg_email').value.trim())throw new Error('El correo es requerido.');
-      if(!document.getElementById('reg_user').value.trim())throw new Error('El nombre de usuario es requerido.');
-      if(pass.length<6)throw new Error('La contraseña debe tener mínimo 6 caracteres.');
-      if(pass!==document.getElementById('reg_confirm').value)throw new Error('Las contraseñas no coinciden.');
-      const u=Users.register({fullName:document.getElementById('reg_name').value.trim(),email:document.getElementById('reg_email').value.trim(),username:document.getElementById('reg_user').value.trim(),role:document.getElementById('reg_role').value,password:pass});
-      Users.login(u.email,pass);this.hideAuthModal();this.updateSidebarUser();this.render();this.toast('¡Cuenta creada con éxito!','success');
+      const confirm=document.getElementById('reg_confirm').value;
+      if(pass!==confirm)throw new Error('Las contraseñas no coinciden.');
+      const u=Users.register({
+        fullName:document.getElementById('reg_name').value,
+        email:document.getElementById('reg_email').value,
+        username:document.getElementById('reg_user').value,
+        role:document.getElementById('reg_role').value,
+        password:pass
+      });
+      Users.login(u.email,pass);
+      this.hideAuthModal();
+      this.updateSidebarUser();
+      this.render();
+      this.showSection('dashboard');
+      this.toast('¡Cuenta creada y guardada con éxito!','success');
     }catch(e){this.toast(e.message,'error')}
   },
 
@@ -522,18 +551,18 @@ const App={
   },
 
   exportJSON(){
-    const blob=new Blob([JSON.stringify({tasks:Storage.getTasks(),subjects:Storage.getSubjects(),users:Storage.getUsers(),activity:Storage.getActivity()},null,2)],{type:'application/json'});
+    const blob=new Blob([JSON.stringify(Storage.exportAll(),null,2)],{type:'application/json'});
     this.download(blob,'taskflow-backup.json');Storage.addActivity('Exportó datos en JSON');
   },
 
   importJSON(file){
     const r=new FileReader();
-    r.onload=()=>{try{const d=JSON.parse(r.result);if(d.tasks)Storage.saveTasks(d.tasks);if(d.subjects)Storage.saveSubjects(d.subjects);if(d.users)Storage.saveUsers(d.users);Storage.addActivity('Importó datos desde JSON');this.render();this.toast('Datos importados correctamente','success');}catch{this.toast('Archivo inválido o corrupto','error');}};
+    r.onload=()=>{try{const d=JSON.parse(r.result);Storage.importAll(d);Storage.addActivity('Importó datos desde JSON');this.render();this.toast('Datos importados correctamente','success');}catch{this.toast('Archivo inválido o corrupto','error');}};
     r.readAsText(file);
   },
 
   exportCSV(){
-    const rows=[['Nombre','Materia','Prioridad','Fecha límite','Estado','Responsable','Descripción'],...Storage.getTasks().map(t=>[t.name,t.subject,t.priority,t.due,t.status,t.responsible,t.description])];
+    const rows=[['Nombre','Materia','Prioridad','Fecha límite','Hora','Estado','Responsable','Descripción'],...Storage.getTasks().map(t=>[t.name,t.subject,t.priority,t.due,t.time,t.status,t.responsible,t.description])];
     const csv=rows.map(r=>r.map(x=>`"${String(x||'').replace(/"/g,'""')}"`).join(',')).join('\n');
     this.download(new Blob(['\uFEFF'+csv],{type:'text/csv;charset=utf-8'}),'taskflow-tareas.csv');
     Storage.addActivity('Exportó tareas en CSV');

@@ -10,8 +10,6 @@
 <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
 <link rel="manifest" href="manifest.json">
 <meta name="theme-color" content="#8b35ff">
-<meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="TaskFlow Student">
 </head>
 <body>
 
@@ -21,6 +19,16 @@
   <div class="loader-text">TaskFlow Student</div>
   <div class="loader-bar"><div class="loader-fill"></div></div>
 </div>
+<script>
+// Seguridad: si algún archivo tarda o falla, el loader no bloquea la app.
+window.__hideTaskFlowLoader = function(){
+  var loader = document.getElementById('appLoader');
+  if(loader){ loader.classList.add('hidden'); setTimeout(function(){ loader.style.display='none'; }, 500); }
+};
+window.addEventListener('error', function(e){ console.warn('TaskFlow aviso:', e.message); setTimeout(window.__hideTaskFlowLoader, 400); });
+window.addEventListener('unhandledrejection', function(e){ console.warn('TaskFlow promesa:', e.reason); setTimeout(window.__hideTaskFlowLoader, 400); });
+setTimeout(window.__hideTaskFlowLoader, 2500);
+</script>
 
 <!-- Mobile sidebar toggle -->
 <button class="sidebar-toggle" id="sidebarToggle" aria-label="Menú">☰</button>
@@ -97,6 +105,7 @@
         <span class="search-icon">🔍</span>
         <input class="search" id="searchInput" placeholder="Buscar tareas..." autocomplete="off">
       </div>
+      <button class="btn-secondary" id="installAppBtn" type="button" onclick="TaskFlowInstall.install()" title="Instalar como app">⬇️ Instalar app</button>
       <button class="round-btn" onclick="App.showSection('notifications')" title="Notificaciones">
         🔔<span class="notif-dot" id="notifDot" style="display:none"></span>
       </button>
@@ -141,6 +150,7 @@
         <button class="btn-secondary" onclick="App.showSection('calendar')">📅 Calendario</button>
         <button class="btn-secondary" onclick="App.showSection('statusPanel')">🗂️ Panel de Estado</button>
         <button class="btn-secondary" onclick="App.showSection('stats')">📊 Estadísticas</button>
+        <button class="btn-secondary" id="installAppBtnDash" type="button" onclick="TaskFlowInstall.install()">⬇️ Instalar app</button>
       </div>
     </div>
 
@@ -239,7 +249,7 @@
   </section>
 
   <!-- ============================================================
-       PANEL DE ESTADO (antes "Kanban")
+       PANEL DE ESTADO
   ============================================================ -->
   <section id="statusPanel" class="section">
     <div class="section-header">
@@ -480,20 +490,6 @@
     <div class="panel" style="margin-bottom:18px">
       <div class="panel-head"><h3>⚙️ Configuración General</h3></div>
       <div class="settings-section">
-        <h4>🎨 Tema</h4>
-        <div class="settings-row">
-          <div class="settings-label"><strong>Modo claro / oscuro</strong><span>Cambia la apariencia de la aplicación</span></div>
-          <button class="btn-secondary" onclick="App.toggleTheme()">Cambiar tema</button>
-        </div>
-      </div>
-      <div class="settings-section">
-        <h4>📲 Instalar aplicación</h4>
-        <div class="settings-row">
-          <div class="settings-label"><strong>Instalar en Edge/Chrome</strong><span>Instala TaskFlow Student como app</span></div>
-          <button class="btn-primary" id="installPwaBtn" onclick="App.installPWA()">Instalar</button>
-        </div>
-      </div>
-      <div class="settings-section">
         <h4>📊 Metas</h4>
         <div class="settings-row">
           <div class="settings-label"><strong>Meta semanal de tareas</strong><span>Tareas a completar por semana</span></div>
@@ -509,7 +505,7 @@
         </div>
         <div class="settings-row">
           <div class="settings-label"><strong>Tema de la aplicación</strong><span>Oscuro futurista o claro profesional</span></div>
-          <select id="set_theme">
+          <select id="set_theme" onchange="App.previewTheme(this.value)">
             <option value="dark">🌙 Oscuro</option>
             <option value="light">☀️ Claro</option>
           </select>
@@ -552,7 +548,7 @@
 </main>
 </div>
 
-<!-- Task Modal -->
+<!-- Task Modal corregido: fecha y hora de entrega -->
 <div id="taskModal" style="display:none"></div>
 
 <!-- ============================================================
@@ -576,8 +572,8 @@
         <div class="form-group"><label>Contraseña</label><input id="login_pass" type="password" placeholder="••••••••" autocomplete="current-password"></div>
       </div>
       <div style="display:flex;gap:10px;margin-top:18px">
-        <button class="btn-primary" style="flex:1" onclick="App.doLogin()">🔑 Iniciar sesión</button>
-        <button class="btn-secondary" onclick="App.hideAuthModal()">Cancelar</button>
+        <button type="button" class="btn-primary" style="flex:1" onclick="App.doLogin()">🔑 Iniciar sesión</button>
+        <button type="button" class="btn-secondary" onclick="App.hideAuthModal()">Cancelar</button>
       </div>
       <p style="font-size:12px;color:var(--muted);margin-top:12px;text-align:center">¿Sin cuenta? <a href="#" style="color:var(--cyan)" onclick="App.switchAuthTab('register');return false">Regístrate</a></p>
     </div>
@@ -592,8 +588,8 @@
         <div class="form-group"><label>Confirmar contraseña *</label><input id="reg_confirm" type="password" placeholder="••••••••" autocomplete="new-password"></div>
       </div>
       <div style="display:flex;gap:10px;margin-top:18px">
-        <button class="btn-primary" style="flex:1" onclick="App.doRegister()">🎓 Crear cuenta</button>
-        <button class="btn-secondary" onclick="App.hideAuthModal()">Cancelar</button>
+        <button type="button" class="btn-primary" style="flex:1" onclick="App.doRegister()">🎓 Crear cuenta</button>
+        <button type="button" class="btn-secondary" onclick="App.hideAuthModal()">Cancelar</button>
       </div>
       <p style="font-size:12px;color:var(--muted);margin-top:12px;text-align:center">¿Ya tienes cuenta? <a href="#" style="color:var(--cyan)" onclick="App.switchAuthTab('login');return false">Inicia sesión</a></p>
     </div>
@@ -660,6 +656,68 @@
 <!-- Toast -->
 <div class="toast" id="toast"></div>
 
+
+<script>
+/* Instalación PWA visible para Edge/Chrome */
+window.TaskFlowInstall = {
+  promptEvent: null,
+  isStandalone() {
+    return window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
+  },
+  updateButtons() {
+    const buttons = [document.getElementById('installAppBtn'), document.getElementById('installAppBtnDash')].filter(Boolean);
+    buttons.forEach(btn => {
+      if (this.isStandalone()) {
+        btn.style.display = 'none';
+      } else {
+        btn.style.display = 'inline-flex';
+      }
+    });
+  },
+  async install() {
+    if (this.isStandalone()) {
+      alert('TaskFlow Student ya está instalada como aplicación.');
+      return;
+    }
+
+    if (location.protocol === 'file:') {
+      alert('Para instalarla como app, primero súbela a GitHub Pages y abre el enlace https://... No aparece la opción de instalar cuando se abre como archivo local.');
+      return;
+    }
+
+    if (this.promptEvent) {
+      this.promptEvent.prompt();
+      const choice = await this.promptEvent.userChoice;
+      this.promptEvent = null;
+      this.updateButtons();
+      if (choice && choice.outcome === 'accepted') {
+        alert('TaskFlow Student se instaló correctamente.');
+      }
+      return;
+    }
+
+    alert('Si no aparece el aviso automático, en Edge usa: menú de tres puntos (...) > Apps > Instalar este sitio como una aplicación. En Chrome: menú de tres puntos > Guardar y compartir > Instalar página como app. Si sigue sin salir, espera 1 minuto, recarga con Ctrl + F5 y confirma que estás en GitHub Pages, no en archivo local.');
+  }
+};
+
+window.addEventListener('beforeinstallprompt', event => {
+  event.preventDefault();
+  TaskFlowInstall.promptEvent = event;
+  TaskFlowInstall.updateButtons();
+});
+
+window.addEventListener('appinstalled', () => {
+  TaskFlowInstall.promptEvent = null;
+  TaskFlowInstall.updateButtons();
+});
+
+window.addEventListener('load', () => {
+  TaskFlowInstall.updateButtons();
+  setTimeout(() => TaskFlowInstall.updateButtons(), 1500);
+});
+</script>
+
+
 <!-- ============================================================
      SCRIPTS
 ============================================================ -->
@@ -672,28 +730,21 @@
 
 <script>
 (function init() {
+  try {
+  // PWA cache actualizado
+  if (location.protocol !== 'file:' && 'serviceWorker' in navigator) { navigator.serviceWorker.register('./sw.js?v=40').catch(()=>{}); }
+
   // Apply saved theme
   const settings = Storage.getSettings();
   App.applyTheme(settings.theme || 'dark');
-
-  if ('serviceWorker' in navigator) {
-    navigator.serviceWorker.register('./sw.js').catch(() => {});
-  }
-  window.addEventListener('beforeinstallprompt', (e) => {
-    e.preventDefault();
-    window.deferredInstallPrompt = e;
-  });
-  setTimeout(() => {
-    const loader = document.getElementById('appLoader');
-    if (loader) loader.classList.add('hide');
-  }, 650);
-  App.applyTheme?.();
 
   // Restore settings UI
   const setEl = (id, v) => { const el = document.getElementById(id); if(el && v !== undefined) el.value = v; };
   setEl('set_goal',   settings.weeklyGoal);
   setEl('set_remind', settings.reminderDays);
   setEl('set_theme',  settings.theme || 'dark');
+  const themeSelect = document.getElementById('set_theme');
+  themeSelect?.addEventListener('change', e => App.previewTheme(e.target.value));
   const notifToggle = document.getElementById('set_notif');
   if (notifToggle) notifToggle.checked = settings.notifications !== false;
 
@@ -737,7 +788,7 @@
   // Patch showSection to update account info
   const _origShow = App.showSection;
   App.showSection = function(id) {
-    _origShow(id);
+    _origShow.call(App,id);
     if (id === 'users') {
       const u = Users.getCurrent();
       const el = document.getElementById('accountInfo');
@@ -786,7 +837,7 @@
   // Patch render to update mini chart + footer
   const _origRender = App.render;
   App.render = function() {
-    _origRender();
+    _origRender.call(App);
     // Mini weekly chart
     const tasks = Storage.getTasks();
     const days7 = [], compByDay = [];
@@ -827,10 +878,18 @@
 
   // Hide loader after short delay
   setTimeout(() => {
-    const loader = document.getElementById('appLoader');
-    if (loader) loader.classList.add('hidden');
-    setTimeout(() => { if (loader) loader.style.display = 'none'; }, 500);
+    if (window.__hideTaskFlowLoader) window.__hideTaskFlowLoader();
+    else {
+      const loader = document.getElementById('appLoader');
+      if (loader) loader.classList.add('hidden');
+      setTimeout(() => { if (loader) loader.style.display = 'none'; }, 500);
+    }
   }, 1200);
+  } catch (err) {
+    console.error('Error inicializando TaskFlow:', err);
+    if (window.__hideTaskFlowLoader) window.__hideTaskFlowLoader();
+    alert('TaskFlow encontró un detalle al cargar. Revisa que estén las carpetas css, js y assets completas.');
+  }
 
 })();
 </script>

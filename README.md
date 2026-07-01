@@ -52,13 +52,38 @@ js/app.js           → Lógica principal de la aplicación
 ```
 
 
-## Mejoras finales agregadas
+## Corrección de guardado
 
-- PWA instalable desde Edge/Chrome.
-- Service Worker para funcionamiento offline básico.
-- Favicon propio de TaskFlow Student.
-- Botón de instalación en Ajustes.
-- Reporte PDF con formato profesional.
-- Modo claro/oscuro.
-- Validaciones mejoradas al crear tareas.
-- Preparado para GitHub Pages.
+Esta versión corrige el registro de tareas, el guardado de usuarios registrados, materias y la edición de la hora de entrega. Unifica las claves de LocalStorage con prefijo taskflow_, conserva compatibilidad con datos antiguos y actualiza el Service Worker para evitar que el navegador conserve archivos anteriores en caché.
+
+
+## Corrección anti-loader
+
+Esta versión evita que la pantalla de carga se quede bloqueada si algún archivo tarda o si el navegador conserva caché anterior. También desactiva el registro del Service Worker al abrir el proyecto como archivo local (`file://`).
+
+
+## Versión final revisada
+
+- Corrección del contexto `this` al envolver `App.render()` y `App.showSection()`.
+- Claves estables de LocalStorage: `taskflow_tasks`, `taskflow_users`, `taskflow_current_user`, `taskflow_subjects`, `taskflow_settings`, `taskflow_trash`, `taskflow_notifications` y `taskflow_activity`.
+- Exportación JSON completa con tareas, usuarios, materias, configuración, papelera, notificaciones, actividad y notas.
+- Protección del loader para evitar que se quede cargando.
+- Service Worker actualizado a `taskflow-student-final-v20`.
+
+
+## Corrección de tema
+
+Esta versión corrige el cambio entre tema claro y tema oscuro. El selector de tema ahora aplica el cambio de forma inmediata y también lo guarda en LocalStorage al presionar “Guardar configuración”.
+
+
+## Instalar como aplicación
+
+Para que aparezca la opción de instalar como app, abre el proyecto desde GitHub Pages usando HTTPS. No aparece cuando se abre como archivo local (`file://`).
+
+En Edge:
+1. Abre el enlace publicado en GitHub Pages.
+2. Presiona Ctrl + F5.
+3. Usa el botón “Instalar app” dentro de TaskFlow Student.
+4. También puedes usar el menú de tres puntos (...) → Apps → Instalar este sitio como una aplicación.
+
+Esta versión incluye iconos PNG de 192x192 y 512x512 para mejorar la compatibilidad PWA.
